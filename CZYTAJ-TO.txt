@@ -1,0 +1,11 @@
+ZAWARTOŚĆ FOLDERU — wrzucasz go na Netlify ZAWSZE W CAŁOŚCI:
+
+  index.html                     — aplikacja (trening + posiłki + dziennik)
+  netlify.toml                   — mówi Netlify, gdzie są funkcje
+  netlify/functions/strava.js    — pośrednik logowania do Stravy
+
+Jeśli chcesz zachować na tej samej stronie stare pliki
+(licznik-kalorii.html, plan-treningowy-kolarski.html),
+skopiuj je do tego folderu PRZED przeciągnięciem.
+
+Każdy deploy zastępuje całą zawartość strony — folder = strona.
