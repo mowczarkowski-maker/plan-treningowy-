@@ -290,6 +290,24 @@ nav.zakladki button[aria-selected="true"]::after{width:22px}
 </section>
 <section id="wynik" hidden></section>
 
+<section class="karta">
+  <h2 class="etykieta">Zapisz wykonaną jazdę</h2>
+  <div id="dzis-zapis" class="pusto">Dziś nic jeszcze nie zapisano.</div>
+  <div class="siatka">
+    <label class="pole"><span>Kilometry</span><input id="r-km" type="number" inputmode="numeric" placeholder="60"></label>
+    <label class="pole"><span>Średnie tętno</span><input id="r-hr" type="number" inputmode="numeric" placeholder="opcjonalne"></label>
+  </div>
+  <label class="pole" style="margin-top:10px"><span>Co to było</span>
+    <input id="r-typ" type="text" placeholder="np. Luźna baza Z2" style="font-family:var(--body);font-size:15px"></label>
+  <div class="rzad">
+    <button class="mini" id="r-zapisz">Zapisz jazdę</button>
+    <button class="mini" id="r-wolne">Zapisz dzień wolny</button>
+    <button class="mini" id="r-kasuj" hidden>Usuń dzisiejszy wpis</button>
+  </div>
+  <p class="podpis" id="r-dodatek"></p>
+  <p class="podpis">Działa niezależnie od zalecenia — także wtedy, gdy wypadł dzień wolny, a Ty i tak pojechałeś, albo gdy zrobiłeś coś innego niż plan. Akcent rozpoznaje się po średnim tętnie od <span id="prog-akcent">141</span> ud./min.</p>
+</section>
+
 <details>
   <summary>Jak zbudować Skrót w iPhonie</summary>
   <div class="karta instr">
@@ -621,33 +639,24 @@ function pokaz(w,d){
     <div class="wiersz"><dt>Kalorie</dt><dd>Baza <span class="num">${stan.ust.baza}</span> ${t.kcal?`+ dodatek <span class="num">${t.kcal}</span> = <span class="num">${stan.ust.baza+t.kcal}</span> kcal na dzisiaj`:"kcal — bez dodatku"}</dd></div>
     <div class="wiersz"><dt>Plan B</dt><dd>${t.alt}</dd></div></dl>
     <p class="uwaga"><b>Uwaga na dziś</b>${t.unikaj}</p></div>`;
-  if(t.km>0){
-    h+=`<div class="karta"><h2 class="etykieta">Po jeździe</h2>
-      <div class="rzad"><input id="zrobione-km" type="number" inputmode="numeric" value="${t.km}"
-        style="font-family:var(--mono);font-size:17px;padding:9px 10px;border:1px solid var(--linia);border-radius:9px;width:110px;background:#fff">
-      <button class="mini" id="zapisz-trening">Zapisz jako wykonane</button></div>
-      <p class="podpis">Zapis dolicza dodatek ${t.kcal} kcal do dzisiejszego celu w zakładce Posiłki.</p></div>`;
-  }else{
-    h+=`<div class="karta"><div class="rzad"><button class="mini" id="zapisz-trening">Zapisz dzień wolny</button></div></div>`;
-  }
   const wy=$("#wynik");wy.innerHTML=h;wy.hidden=false;
-  const btn=$("#zapisz-trening");
-  if(btn)btn.onclick=()=>{
-    const kmEl=$("#zrobione-km");
-    zapiszDzien(d,w,kmEl?Number(kmEl.value)||0:0);
-    btn.textContent="Zapisano";btn.disabled=true;
-  };
+  // podpowiedz zalecenie w karcie zapisu poniżej
+  if(!$("#r-km").value)$("#r-km").value=t.km||"";
+  if(!$("#r-typ").value)$("#r-typ").value=t.km?t.tytul:"";
+  podpowiedzDodatku();
+
   wy.scrollIntoView({behavior:"smooth",block:"start"});
 }
 function zapiszDzien(d,w,km){
   const akcent=w.t.tag==="Akcent";
-  const wpis={data:d.data,rhr:d.rhr||null,hrv:d.hrv||null,sen:d.sen||null,waga:d.waga||null,
-    subj:d.subj,got:w.gotowosc,trening:km>0?{typ:w.t.tytul,km,akcent,dodatek:w.t.kcal}:null};
-  stan.log=stan.log.filter(x=>x.data!==d.data);
-  stan.log.push(wpis);
-  stan.log.sort((a,b)=>a.data<b.data?-1:1);
+  const wpis=wpisDnia(true);
+  wpis.rhr=d.rhr||wpis.rhr||null;wpis.hrv=d.hrv||wpis.hrv||null;
+  wpis.sen=d.sen||wpis.sen||null;wpis.waga=d.waga||wpis.waga||null;
+  wpis.subj=d.subj;wpis.got=w.gotowosc;wpis.cap=d.cap;
+  if(km>0){wpis.trening={typ:w.t.tytul,km,akcent,dodatek:w.t.kcal};wpis.wolne=false;}
+  else{wpis.trening=null;wpis.wolne=true;}
   if(stan.log.length>150)stan.log=stan.log.slice(-150);
-  zapisz();rysujDziennik();rysujTalerz();
+  zapisz();rysujDziennik();rysujTalerz();rysujZapisDnia();
 }
 
 /* ---------- talerz ---------- */
@@ -772,7 +781,7 @@ function rysujDziennik(){
       const dt=new Date(w.data+"T12:00");
       const et=`${String(dt.getDate()).padStart(2,"0")}.${String(dt.getMonth()+1).padStart(2,"0")}`;
       const maA=w.trening&&w.trening.analiza;
-      const tr=w.trening?`${esc(w.trening.typ)}${w.trening.akcent?' <span class="ak">akcent</span>':""}${maA?' <button class="link-btn" data-analiza="'+w.data+'">analiza</button>':""}`:"dzień wolny";
+      const tr=w.trening?`${esc(w.trening.typ)}${w.trening.akcent?' <span class="ak">akcent</span>':""}${maA?' <button class="link-btn" data-analiza="'+w.data+'">analiza</button>':""}`:(w.wolne?"dzień wolny":"—");
       return `<div class="wpis"><span class="d">${et}</span><span class="t">${tr}</span>
         <span class="k">${w.trening?w.trening.km+" km":"—"}${w.rhr?"<br>RHR "+w.rhr:""}${w.waga?"<br>"+w.waga+" kg":""}</span></div>`;
     }).join("");
@@ -1236,9 +1245,71 @@ function scalJazdy(jazdy){
   stan.log.sort((a,b)=>a.data<b.data?-1:1);
   return nowe;
 }
+/* ---------- zapis danych porannych i ręcznej jazdy ---------- */
+function wpisDnia(utworz){
+  const d=iso(new Date());
+  let w=stan.log.find(x=>x.data===d);
+  if(!w&&utworz){w={data:d,rhr:null,hrv:null,sen:null,waga:null,subj:null,got:null,trening:null};
+    stan.log.push(w);stan.log.sort((a,b)=>a.data<b.data?-1:1);}
+  return w||null;
+}
+function zapiszPoranek(){
+  const rhr=liczba($("#rhr").value),hrv=liczba($("#hrv").value),
+        sen=liczba($("#sen").value),waga=liczba($("#waga").value);
+  if(rhr==null&&hrv==null&&sen==null&&waga==null&&!subj&&!czasCap)return;
+  const w=wpisDnia(true);
+  w.rhr=rhr;w.hrv=hrv;w.sen=sen;w.waga=waga;
+  if(subj)w.subj=subj;
+  if(czasCap)w.cap=czasCap;
+  zapisz();rysujDziennik();
+}
+function wczytajPoranek(){
+  const w=wpisDnia(false);if(!w)return;
+  if(w.rhr!=null)$("#rhr").value=w.rhr;
+  if(w.hrv!=null)$("#hrv").value=w.hrv;
+  if(w.sen!=null)$("#sen").value=w.sen;
+  if(w.waga!=null)$("#waga").value=w.waga;
+  if(w.subj){subj=w.subj;
+    document.querySelectorAll("#subj button").forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.v)===w.subj?"true":"false"));}
+  if(w.cap){czasCap=w.cap;
+    document.querySelectorAll("#czas button").forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.v)===w.cap?"true":"false"));}
+}
+function podpowiedzDodatku(){
+  const el=$("#r-dodatek");if(!el)return;
+  const km=Number($("#r-km").value)||0;
+  el.innerHTML= km>0
+    ? `Do celu dnia doliczy się <b>${dodatekZaKm(km)} kcal</b> (razem ${stan.ust.baza+dodatekZaKm(km)} kcal).`
+    : "";
+}
+function rysujZapisDnia(){
+  const w=wpisDnia(false);
+  const el=$("#dzis-zapis");if(!el)return;
+  $("#prog-akcent").textContent=Math.round(stan.ust.hrmax*0.75);
+  const kas=$("#r-kasuj");
+  if(w&&w.trening){
+    el.innerHTML=`Zapisano dziś: <b>${esc(w.trening.typ)}</b> · ${w.trening.km} km${w.trening.hr?" · śr. "+w.trening.hr:""}`
+      +`${w.trening.akcent?' · <span class="ak">akcent</span>':""} · dodatek ${w.trening.dodatek} kcal`;
+    kas.hidden=false;
+  }else if(w&&w.trening===null&&w.wolne){
+    el.innerHTML="Zapisano dziś: dzień wolny.";kas.hidden=false;
+  }else{
+    el.innerHTML="Dziś nic jeszcze nie zapisano.";kas.hidden=true;
+  }
+}
+function zapiszJazde(km,hr,typ){
+  const w=wpisDnia(true);
+  w.wolne=false;
+  if(km>0){
+    w.trening={typ:typ||"Jazda",km:Math.round(km),
+      akcent:!!(hr&&hr>=Math.round(stan.ust.hrmax*0.75)),dodatek:dodatekZaKm(km)};
+    if(hr)w.trening.hr=Math.round(hr);
+  }else{w.trening=null;w.wolne=true;}
+  zapisz();rysujDziennik();rysujTalerz();rysujZapisDnia();podpowiedzDodatku();
+}
+
 /* ---------- obsługa formularza treningu ---------- */
-grupa("#subj",v=>subj=v);
-grupa("#czas",v=>czasCap=v);
+grupa("#subj",v=>{subj=v;zapiszPoranek();});
+grupa("#czas",v=>{czasCap=v;zapiszPoranek();});
 $("#czytaj").onclick=()=>{
   const n=parsuj($("#json").value);
   $("#czytaj").textContent=wlejDoPol(n)?"Wczytane":"Nie rozpoznałem danych";
@@ -1251,12 +1322,34 @@ $("#wklej").onclick=async()=>{
   }catch(e){$("#wklej").textContent="Wklej ręcznie w pole wyżej";}
   setTimeout(()=>$("#wklej").textContent="Wklej ze schowka",2200);
 };
+["#rhr","#hrv","#sen","#waga"].forEach(sel=>{$(sel).onchange=zapiszPoranek;});
+$("#r-km").oninput=podpowiedzDodatku;
+$("#r-zapisz").onclick=()=>{
+  const km=Number($("#r-km").value)||0;
+  if(km<=0){$("#r-zapisz").textContent="Wpisz kilometry";
+    setTimeout(()=>$("#r-zapisz").textContent="Zapisz jazdę",1800);return;}
+  zapiszJazde(km,Number($("#r-hr").value)||0,$("#r-typ").value.trim());
+  $("#r-zapisz").textContent="Zapisano";
+  setTimeout(()=>$("#r-zapisz").textContent="Zapisz jazdę",1800);
+};
+$("#r-wolne").onclick=()=>{
+  zapiszJazde(0,0,"");
+  $("#r-wolne").textContent="Zapisano";
+  setTimeout(()=>$("#r-wolne").textContent="Zapisz dzień wolny",1800);
+};
+$("#r-kasuj").onclick=()=>{
+  const w=wpisDnia(false);if(!w)return;
+  if(!confirm("Usunąć dzisiejszy wpis o treningu? Poranne dane zostają."))return;
+  w.trening=null;w.wolne=false;
+  zapisz();rysujDziennik();rysujTalerz();rysujZapisDnia();
+};
 $("#licz").onclick=()=>{
   if(!subj){$("#licz").textContent="Zaznacz, jak się czujesz";setTimeout(()=>$("#licz").textContent="Pokaż trening na dziś",1800);return;}
   if(!czasCap){$("#licz").textContent="Zaznacz, ile masz czasu";setTimeout(()=>$("#licz").textContent="Pokaż trening na dziś",1800);return;}
   const n=parsuj($("#json").value);if(n)wlejDoPol(n);
   const d={data:iso(new Date()),rhr:liczba($("#rhr").value),hrv:liczba($("#hrv").value),
     sen:liczba($("#sen").value),waga:liczba($("#waga").value),subj,cap:czasCap};
+  zapiszPoranek();
   pokaz(decyzja(d),d);
 };
 $("#zapisz-ust").onclick=()=>{
@@ -1318,7 +1411,7 @@ document.querySelectorAll("nav.zakladki button").forEach(b=>{
   $("#u-rhr").value=stan.ust.bazaRhr||"";
   $("#u-baza").value=stan.ust.baza;
   $("#u-cykl").value=stan.ust.cykl;
-  rysujDziennik();rysujTalerz();
+  rysujDziennik();rysujTalerz();wczytajPoranek();rysujZapisDnia();podpowiedzDodatku();
   const m=location.hash.match(/strava=([^&]+)(?:&kto=([^&]*))?/);
   if(m){
     stan.strava={rt:decodeURIComponent(m[1]),kto:decodeURIComponent(m[2]||""),ost:null};
