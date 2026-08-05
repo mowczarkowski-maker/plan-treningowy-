@@ -1,11 +1,27 @@
-ZAWARTOŚĆ FOLDERU — wrzucasz go na Netlify ZAWSZE W CAŁOŚCI:
+BAZA — trening i talerz
+Wersja z 5 sierpnia 2026
 
-  index.html                     — aplikacja (trening + posiłki + dziennik)
+ZAWARTOŚĆ FOLDERU (wrzucaj zawsze w całości):
+
+  index.html                     — cała aplikacja
   netlify.toml                   — mówi Netlify, gdzie są funkcje
-  netlify/functions/strava.js    — pośrednik logowania do Stravy
+  netlify/functions/strava.js    — pośrednik Stravy (OAuth + analiza tętna)
+  CZYTAJ-TO.txt                  — ten plik
 
-Jeśli chcesz zachować na tej samej stronie stare pliki
-(licznik-kalorii.html, plan-treningowy-kolarski.html),
-skopiuj je do tego folderu PRZED przeciągnięciem.
+AKTUALIZACJA NA GITHUBIE (najprościej):
+  1. Wejdź do swojego repozytorium na github.com
+  2. Add file → Upload files
+  3. Przeciągnij index.html ORAZ folder netlify (z plikiem functions/strava.js)
+  4. Commit changes
+  5. Netlify przebuduje stronę samo w ok. minutę
 
-Każdy deploy zastępuje całą zawartość strony — folder = strona.
+KONTROLA PO AKTUALIZACJI:
+  twoja-nazwa.netlify.app/CZYTAJ-TO.txt
+     -> ma pokazać ten tekst z datą 5 sierpnia
+  twoja-nazwa.netlify.app/.netlify/functions/strava?action=config
+     -> ma pokazać {"client_id":"269591"}
+
+PRZED AKTUALIZACJĄ zrób kopię: Dziennik → Ustawienia → Eksport danych.
+Aktualizacja nie kasuje danych, ale kopia kosztuje 5 sekund.
+
+UWAGA: logując się do Stravy używaj konta GOOGLE (konto Apple jest puste).

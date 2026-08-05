@@ -119,8 +119,26 @@ exports.handler = async (event) => {
     const ra = await fetch("https://www.strava.com/api/v3/athlete/activities?per_page=100&after=" + po, { headers: naglowek });
     if (!ra.ok) return json(ra.status, { blad: "Strava odrzuciła zapytanie o aktywności (kod " + ra.status + ")." });
     const akt = await ra.json();
+    const surowe = Array.isArray(akt) ? akt : [];
+    const diag = {
+      sportowiec: null,
+      wszystkich: surowe.length,
+      typy: {},
+      najnowsza: null,
+      okno_od: new Date(po * 1000).toISOString().slice(0, 10)
+    };
+    surowe.forEach(a => {
+      const ty = a.sport_type || a.type || "?";
+      diag.typy[ty] = (diag.typy[ty] || 0) + 1;
+      const d = (a.start_date_local || "").slice(0, 10);
+      if (d && (!diag.najnowsza || d > diag.najnowsza)) diag.najnowsza = d;
+    });
+    try {
+      const rme = await fetch("https://www.strava.com/api/v3/athlete", { headers: naglowek });
+      if (rme.ok) { const me = await rme.json(); diag.sportowiec = ((me.firstname || "") + " " + (me.lastname || "")).trim() + " (id " + me.id + ")"; }
+    } catch (e) {}
 
-    const jazdy = (Array.isArray(akt) ? akt : [])
+    const jazdy = surowe
       .filter(a => /Ride/i.test(a.sport_type || a.type || ""))
       .map(a => ({
         id: a.id,
@@ -183,7 +201,8 @@ exports.handler = async (event) => {
     }
     jazdy.forEach(j => delete j.maHr);
 
-    return json(200, { jazdy, refresh_token: tok.refresh_token || dane.refresh_token, uwaga });
+    diag.jazd_po_filtrze = jazdy.length;
+    return json(200, { jazdy, refresh_token: tok.refresh_token || dane.refresh_token, uwaga, diag });
   }
 
   return json(404, { blad: "Nieznana akcja." });
