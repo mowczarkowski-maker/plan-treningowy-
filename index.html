@@ -80,6 +80,9 @@ button.glowny{width:100%;margin-top:20px;padding:15px;border:none;border-radius:
   background:var(--mech);color:#F3F5F1;font-family:var(--display);font-weight:600;font-size:17px;
   letter-spacing:.01em;cursor:pointer}
 button.glowny:active{background:#325C4B}
+a.odn{color:var(--mech);font-weight:600;text-decoration:none;border-bottom:1px solid var(--linia2);
+  padding-bottom:1px}
+a.odn:active{border-color:var(--mech)}
 .link-btn{background:none;border:none;color:var(--mech);font-family:var(--body);font-size:13px;
   font-weight:600;cursor:pointer;padding:4px 8px 4px 0}
 .usun{background:none;border:none;color:var(--cichy);font-size:17px;cursor:pointer;padding:2px 6px}
@@ -334,6 +337,7 @@ nav.zakladki button[aria-selected="true"]::after{width:22px}
     <div class="makra">B <b id="t-b">0</b> g&nbsp;&nbsp;W <b id="t-w">0</b> g&nbsp;&nbsp;T <b id="t-t">0</b> g</div>
   </div>
   <div id="sloty"></div>
+  <div class="slot" id="jutro"></div>
   <p class="podpis" style="margin-bottom:16px">Ptaszek = zjedzone (liczy się do sumy dnia). Dodatek treningowy dolicza się sam po zapisaniu treningu w zakładce Trening.</p>
 </div>
 
@@ -350,6 +354,20 @@ nav.zakladki button[aria-selected="true"]::after{width:22px}
     <p class="podpis">Import z ostatnich 60 dni pobiera dystans, tętno oraz pełny przebieg tętna i liczy: czas w strefach, interwały, spadek tętna po wysiłku, dryf w drugiej połowie jazdy (do 5 nowych analiz na jedno pobranie). Akcent = średnie tętno ≥ 75% HRmax lub ≥ 8 min w Z4–Z5. Poranna gotowość (RHR, HRV, sen) dalej idzie z Health — Strava tych danych nie ma.</p>
   </section>
   <section class="karta">
+    <h2 class="etykieta">Ten tydzień</h2>
+    <div id="tydzien"></div>
+  </section>
+  <section class="karta">
+    <h2 class="etykieta">Odbudowa tętna — trend</h2>
+    <div id="trend-hrr"></div>
+    <p class="podpis" id="trend-hrr-info"></p>
+  </section>
+  <section class="karta">
+    <h2 class="etykieta">Waga — trend</h2>
+    <div id="trend-waga"></div>
+    <p class="podpis" id="trend-waga-info"></p>
+  </section>
+  <section class="karta">
     <h2 class="etykieta">Podjazdy — Twoje segmenty</h2>
     <div id="podjazdy"></div>
   </section>
@@ -364,6 +382,7 @@ nav.zakladki button[aria-selected="true"]::after{width:22px}
       <div id="s-8020"><span class="liczba">—</span><span class="opis">Z1–Z2 / cel ≥80%</span></div>
     </div>
   </section>
+  <p class="podpis" style="margin:0 0 14px"><a href="porady.html" class="odn">Wyciąg ustaleń treningowych — strefy, odbudowa tętna, trasy, podjazd</a></p>
   <details>
     <summary>Ustawienia</summary>
     <div class="karta">
@@ -635,7 +654,13 @@ function pokaz(w,d){
   h+=`<div class="karta"><dl style="margin:0">
     <div class="wiersz"><dt>Przebieg</dt><dd><ol>${t.przebieg.map(p=>`<li>${p}</li>`).join("")}</ol></dd></div>
     <div class="wiersz"><dt>Kadencja</dt><dd>${t.kadencja}</dd></div>
-    <div class="wiersz"><dt>Jedzenie</dt><dd>${t.jedzenie}</dd></div>
+    <div class="wiersz"><dt>Jedzenie</dt><dd>${t.jedzenie}${(()=>{const pl=planPaliwa(t.km);
+      return pl?`<div style="margin-top:10px;padding:11px 12px;background:var(--karta2);border-radius:9px;font-family:var(--mono);font-size:12.5px;line-height:1.65">
+        <b>${pl.wegle} g węglowodanów</b> na całą jazdę (${pl.gh} g/h)<br>
+        ≈ ${pl.daktyle} daktyli medjool lub odpowiednik<br>
+        start ${pl.start}, potem ${pl.rytm}<br>
+        ${pl.ostatnia}<br>
+        płyn ok. ${pl.plyn} ml, pić co 15 min</div>`:"";})()}</dd></div>
     <div class="wiersz"><dt>Kalorie</dt><dd>Baza <span class="num">${stan.ust.baza}</span> ${t.kcal?`+ dodatek <span class="num">${t.kcal}</span> = <span class="num">${stan.ust.baza+t.kcal}</span> kcal na dzisiaj`:"kcal — bez dodatku"}</dd></div>
     <div class="wiersz"><dt>Plan B</dt><dd>${t.alt}</dd></div></dl>
     <p class="uwaga"><b>Uwaga na dziś</b>${t.unikaj}</p></div>`;
@@ -771,7 +796,7 @@ function zamknij(){$("#naklad").hidden=true;$("#naklad").innerHTML="";document.b
 
 /* ---------- dziennik ---------- */
 function rysujDziennik(){
-  rysujPodjazdy();
+  rysujPodjazdy();rysujTydzien();rysujTrendy();
   const dzis=iso(new Date());
   const ost=stan.log.slice().sort((a,b)=>a.data<b.data?1:-1).slice(0,14);
   const el=$("#dziennik");
@@ -842,6 +867,185 @@ function grupa(sel,cb){
     b.onclick=()=>{document.querySelectorAll(sel+" button").forEach(x=>x.setAttribute("aria-pressed","false"));
       b.setAttribute("aria-pressed","true");cb(Number(b.dataset.v));};
   });
+}
+
+/* ---------- plan na jutro i carb-load ---------- */
+function jutroISO(){const d=new Date();d.setDate(d.getDate()+1);return iso(d);}
+function planJutra(){
+  if(!stan.plan||stan.plan.data!==jutroISO())return null;
+  return stan.plan;
+}
+function ustawPlan(cap){
+  stan.plan={data:jutroISO(),cap:cap};
+  zapisz();rysujJutro();
+}
+function planPaliwa(km){
+  // zwraca konkretny plan nawodnienia i węglowodanów dla dystansu
+  if(km<45)return null;
+  const godz=km>=105?4.5:km>=75?3.5:2.2;
+  const gh=km>=105?60:km>=75?50:35;
+  const wegle=Math.round(gh*godz);
+  const daktyle=Math.round(wegle/18);
+  const plyn=Math.round(godz*600);
+  return {godz,gh,wegle,daktyle,plyn,
+    start:km>=75?"od 20. minuty":"od 45. minuty",
+    rytm:km>=105?"co 20 min":"co 25–30 min",
+    ostatnia:"ostatnia porcja 20–30 min przed metą"};
+}
+function rysujJutro(){
+  const el=$("#jutro");if(!el)return;
+  const p=planJutra();
+  const d=new Date();d.setDate(d.getDate()+1);
+  const wieczor=new Date().getHours()>=16;
+  const nazwa=DNI[d.getDay()];
+  let h=`<div class="slot-glowa"><span class="nazwa-slotu">Jutro · ${nazwa}</span>
+    <span class="cel-slotu">${p?({30:"do 1 h",60:"1–2 h",90:"2–3,5 h",120:"ponad 3,5 h",0:"dzień wolny"})[p.cap]:"nie zadeklarowano"}</span></div>
+    <div class="slot-tresc">`;
+  h+=`<div class="wybor" id="jutro-wybor">
+    ${[[0,"wolne"],[30,"do 1 h"],[60,"1–2 h"],[90,"2–3,5 h"],[120,"3,5 h+"]].map(([v,t])=>
+      `<button data-v="${v}" aria-pressed="${p&&p.cap===v?"true":"false"}">${t}</button>`).join("")}</div>`;
+  if(p&&p.cap>=90){
+    const km=p.cap;
+    const pal=planPaliwa(km);
+    h+=`<p class="podpis" style="margin-top:14px"><b>Wieczorne uzupełnienie glikogenu.</b>
+      Jutro jazda na ${km>=120?"ponad 3,5 godziny":"2–3,5 godziny"} — dzisiejsza kolacja to jedyna porządna okazja,
+      żeby napełnić magazyny. Zjedz dziś o <b>${km>=120?"150–200":"100–150"} g węglowodanów więcej</b> niż zwykle,
+      głównie wieczorem: ryż, makaron, kasza, ziemniaki, owoce. Tłuszcz raczej ogranicz, bo spowalnia opróżnianie żołądka.
+      Do tego wypij dodatkowo pół litra wody z odrobiną soli.</p>
+      <p class="podpis">Na samą jazdę: <b>${pal.wegle} g węglowodanów</b> (${pal.gh} g/h, ok. ${pal.daktyle} daktyli
+      albo ich odpowiednik), start ${pal.start}, ${pal.rytm}, ${pal.ostatnia}. Płyn: ok. ${pal.plyn} ml, pić co 15 min.</p>`;
+  }else if(p&&p.cap===0){
+    h+=`<p class="podpis" style="margin-top:14px">Dzień wolny — bez dodatku kalorycznego i bez ładowania węglowodanów. Białko i sen w normie.</p>`;
+  }else if(p){
+    h+=`<p class="podpis" style="margin-top:14px">Krótsza jazda — ładowanie węglowodanów niepotrzebne. Zwykła kolacja wystarczy.</p>`;
+  }else{
+    h+=`<p class="podpis" style="margin-top:14px">${wieczor
+      ? "Zadeklaruj, co planujesz jutro. Jeśli wyjdzie długa jazda, policzę, ile węglowodanów dorzucić do dzisiejszej kolacji — rano jest już na to za późno."
+      : "Wieczorem zadeklaruj plan na jutro. Przy długiej jeździe podpowiem, ile dorzucić do kolacji."}</p>`;
+  }
+  h+=`</div>`;
+  el.innerHTML=h;
+  document.querySelectorAll("#jutro-wybor button").forEach(b=>b.onclick=()=>ustawPlan(Number(b.dataset.v)));
+}
+
+/* ---------- podsumowanie tygodnia ---------- */
+function tydzienStat(){
+  const dzis=iso(new Date());
+  const w7=stan.log.filter(w=>dniR(w.data,dzis)<7&&dniR(w.data,dzis)>=0);
+  const jazdy=w7.filter(w=>w.trening);
+  const km=jazdy.reduce((s,w)=>s+(w.trening.km||0),0);
+  const akc=jazdy.filter(w=>w.trening.akcent).length;
+  const goty=w7.filter(w=>w.got).map(w=>w.got);
+  const wagi=w7.filter(w=>w.waga).map(w=>w.waga);
+  let sp=0,ca=0;
+  jazdy.filter(w=>w.trening.analiza&&w.trening.analiza.sek).forEach(w=>{
+    const s=w.trening.analiza.sek;sp+=s[0]+s[1]+s[2];ca+=s.reduce((a,b)=>a+b,0);});
+  return {km,jazd:jazdy.length,akc,
+    got:goty.length?Math.round(goty.reduce((a,b)=>a+b,0)/goty.length):null,
+    waga:wagi.length?Math.round(wagi.reduce((a,b)=>a+b,0)/wagi.length*10)/10:null,
+    proc:ca>0?Math.round(sp/ca*100):null, godzin:Math.round(ca/360)/10};
+}
+function rysujTydzien(){
+  const el=$("#tydzien");if(!el)return;
+  const s=tydzienStat();
+  if(!s.jazd){el.innerHTML='<p class="pusto">Brak jazd w ostatnich 7 dniach.</p>';return;}
+  const wnioski=[];
+  if(s.proc!==null){
+    if(s.proc>=80)wnioski.push(`Rozkład ${s.proc}% w Z1–Z2 jest dokładnie tam, gdzie ma być.`);
+    else if(s.proc>=70)wnioski.push(`${s.proc}% w Z1–Z2 — blisko celu, ale ${100-s.proc}% w wyższych strefach to jeszcze trochę szarej strefy.`);
+    else wnioski.push(`Tylko ${s.proc}% w Z1–Z2. Za dużo czasu w środku skali: koszt jak za trening progowy, zysk ułamkowy.`);
+  }else wnioski.push("Brak analiz przebiegu tętna w tym tygodniu — rozkład stref policzy się po imporcie ze Stravy.");
+  if(s.akc===0)wnioski.push("Bez akcentu w tym tygodniu. Jeden mocny bodziec tygodniowo jest potrzebny.");
+  else if(s.akc===1)wnioski.push("Jeden akcent — właściwa dawka.");
+  else wnioski.push(`${s.akc} akcenty w tygodniu. Dwa to górna granica, trzy zwykle kończą się zmęczeniem.`);
+  if(s.got!==null&&s.got<60)wnioski.push(`Średnia gotowość ${s.got} jest niska — sprawdź sen i objętość.`);
+  el.innerHTML=`<div class="podsum" style="margin-top:0;padding-top:0;border-top:none">
+    <div><span class="liczba">${s.km}</span><span class="opis">km</span></div>
+    <div><span class="liczba">${s.jazd}</span><span class="opis">jazd</span></div>
+    <div><span class="liczba">${s.akc}</span><span class="opis">akcenty</span></div>
+    <div><span class="liczba">${s.proc!==null?s.proc+"%":"—"}</span><span class="opis">Z1–Z2</span></div>
+    <div><span class="liczba">${s.got!==null?s.got:"—"}</span><span class="opis">gotowość</span></div>
+    <div><span class="liczba">${s.waga!==null?s.waga:"—"}</span><span class="opis">waga</span></div>
+    </div>
+    <p class="podpis" style="margin-top:14px">${wnioski.join(" ")}</p>`;
+}
+
+/* ---------- wykresy trendu ---------- */
+function wykresTrendu(punkty,opcje){
+  // punkty: [{x:"2026-08-01", y:28}] — x rosnąco
+  if(punkty.length<2)return `<p class="pusto">${opcje.pusto}</p>`;
+  const W=600,H=170,L=44,P=14,G=126;
+  const ys=punkty.map(p=>p.y);
+  let min=Math.min(...ys),max=Math.max(...ys);
+  const zapas=(max-min)*0.2||1; min-=zapas; max+=zapas;
+  if(opcje.od0)min=Math.min(0,min);
+  const dni=punkty.map(p=>new Date(p.x+"T12:00").getTime());
+  const t0=Math.min(...dni),t1=Math.max(...dni);
+  const sx=t=>L+((t-t0)/((t1-t0)||1))*(W-L-P);
+  const sy=v=>G-((v-min)/((max-min)||1))*(G-24);
+  let s=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${opcje.opis}">`;
+  [max,(max+min)/2,min].forEach(v=>{
+    s+=`<line x1="${L}" y1="${sy(v)}" x2="${W-P}" y2="${sy(v)}" stroke="#D0D6CF" stroke-width="1"/>`;
+    s+=`<text x="${L-8}" y="${sy(v)+5}" font-family="IBM Plex Mono,monospace" font-size="14" fill="#9AA69B" text-anchor="end">${opcje.fmt(v)}</text>`;
+  });
+  // linia trendu (regresja liniowa)
+  const n=punkty.length;
+  const mx=dni.reduce((a,b)=>a+b,0)/n, my=ys.reduce((a,b)=>a+b,0)/n;
+  let sn=0,sd=0;
+  dni.forEach((d,i)=>{sn+=(d-mx)*(ys[i]-my);sd+=(d-mx)*(d-mx);});
+  if(sd>0){
+    const a=sn/sd;
+    const y0=my+a*(t0-mx), y1=my+a*(t1-mx);
+    s+=`<line x1="${sx(t0)}" y1="${sy(y0)}" x2="${sx(t1)}" y2="${sy(y1)}" stroke="${opcje.kolorTrend||"#BFC7BE"}" stroke-width="2" stroke-dasharray="5 4"/>`;
+  }
+  s+=`<polyline fill="none" stroke="#3B6A57" stroke-width="2.5" stroke-linejoin="round" points="${
+    punkty.map((p,i)=>`${sx(dni[i])},${sy(p.y)}`).join(" ")}"/>`;
+  punkty.forEach((p,i)=>{s+=`<circle cx="${sx(dni[i])}" cy="${sy(p.y)}" r="4" fill="#3B6A57"/>`;});
+  const et=d=>{const x=new Date(d);return String(x.getDate()).padStart(2,"0")+"."+String(x.getMonth()+1).padStart(2,"0");};
+  s+=`<text x="${L}" y="${H-12}" font-family="IBM Plex Mono,monospace" font-size="14" fill="#9AA69B">${et(t0)}</text>`;
+  s+=`<text x="${W-P}" y="${H-12}" font-family="IBM Plex Mono,monospace" font-size="14" fill="#9AA69B" text-anchor="end">${et(t1)}</text>`;
+  return s+"</svg>";
+}
+function rysujTrendy(){
+  const eh=$("#trend-hrr");
+  if(eh){
+    const p=[];
+    stan.log.forEach(w=>{
+      if(w.trening&&w.trening.analiza&&w.trening.analiza.hrr!=null)p.push({x:w.data,y:w.trening.analiza.hrr});
+    });
+    Object.keys(stan.segmenty||{}).forEach(id=>{
+      stan.segmenty[id].proby.forEach(pr=>{if(pr.hrr!=null)p.push({x:pr.data,y:pr.hrr});});
+    });
+    p.sort((a,b)=>a.x<b.x?-1:1);
+    const ost=p.slice(-20);
+    eh.innerHTML=wykresTrendu(ost,{fmt:v=>Math.round(v),od0:false,
+      opis:"Trend odbudowy tętna",
+      pusto:"Trend pojawi się po drugim pomiarze odbudowy tętna — czyli po dwóch jazdach z mocnym akcentem lub podjazdem."});
+    const inf=$("#trend-hrr-info");
+    if(inf&&ost.length>=3){
+      const pol=Math.floor(ost.length/2);
+      const a=ost.slice(0,pol).reduce((s,x)=>s+x.y,0)/pol;
+      const b=ost.slice(pol).reduce((s,x)=>s+x.y,0)/(ost.length-pol);
+      const d=Math.round(b-a);
+      inf.innerHTML= d>=3?`Odbudowa poprawiła się średnio o <b>${d} ud./min</b> — to sygnał rosnącej formy.`
+        : d<=-3?`Odbudowa pogorszyła się średnio o <b>${-d} ud./min</b>. Jeśli utrzyma się przez kolejny tydzień, zrób lżejszy blok.`
+        : `Odbudowa stabilna (zmiana ${d>=0?"+":""}${d} ud./min). Na trend potrzeba 4–6 tygodni.`;
+    }else if(inf)inf.innerHTML="";
+  }
+  const ew=$("#trend-waga");
+  if(ew){
+    const p=stan.log.filter(w=>w.waga).map(w=>({x:w.data,y:w.waga})).slice(-40);
+    ew.innerHTML=wykresTrendu(p,{fmt:v=>v.toFixed(1),od0:false,
+      opis:"Trend wagi",pusto:"Trend wagi pojawi się po kilku pomiarach — wpisuj wagę rano razem z tętnem."});
+    const inf=$("#trend-waga-info");
+    if(inf&&p.length>=4){
+      const dni=(new Date(p[p.length-1].x)-new Date(p[0].x))/864e5||1;
+      const zm=p[p.length-1].y-p[0].y;
+      const tyg=zm/dni*7;
+      inf.innerHTML=`Zmiana ${zm>0?"+":""}${zm.toFixed(1)} kg w ${Math.round(dni)} dni, czyli ${tyg>0?"+":""}${tyg.toFixed(2)} kg na tydzień.`
+        +(tyg<-1?" To szybciej niż zdrowe 0,5–1 kg tygodniowo — przy takim tempie tracisz też mięśnie.":"");
+    }else if(inf)inf.innerHTML="";
+  }
 }
 
 /* ---------- Strava ---------- */
@@ -941,7 +1145,8 @@ function pokazAnalize(data){
     h+=`<dl style="margin:14px 0 0">`;
     if(a.int)h+=`<div class="wiersz"><dt>Interwały</dt><dd><span class="num">${a.int.n}</span> bloków ≥84% HRmax, średnio <span class="num">${Math.round(a.int.sr/60)}:${String(a.int.sr%60).padStart(2,"0")}</span> min</dd></div>`;
     if(a.hrr!==null&&a.hrr!==undefined)h+=`<div class="wiersz"><dt>Spadek tętna</dt><dd><span class="num">−${a.hrr}</span> ud./min w 60 s po wysiłku${a.hrr>=25?" — bardzo dobra odbudowa":a.hrr>=15?" — w normie":" — słaba odbudowa, zwróć uwagę na zmęczenie"}</dd></div>`;
-    if(a.dryf!==null&&a.dryf!==undefined)h+=`<div class="wiersz"><dt>Dryf tętna</dt><dd><span class="num">${a.dryf>0?"+":""}${a.dryf}${a.dryfTyp==="proc"?"%":" ud./min"}</span> w drugiej połowie${a.dryfTyp==="proc"?(a.dryf<=5?" — świetna stabilność":a.dryf<=10?" — akceptowalnie":" — wyraźny dryf: za mało jedzenia/picia albo za mocne tempo"):""}</dd></div>`;
+    if(a.dryfKon!==null&&a.dryfKon!==undefined)h+=`<div class="wiersz"><dt>Dryf końcówki</dt><dd><span class="num">${a.dryfKon>0?"+":""}${a.dryfKon}${a.dryfKonTyp==="proc"?"%":" ud./min"}</span> (${a.dryfKonOpis||"końcówka"})${a.dryfKonTyp==="proc"?(a.dryfKon<=5?" — końcówkę wytrzymałeś świetnie":a.dryfKon<=10?" — akceptowalnie":" — końcówka uciekła: sprawdź picie i jedzenie w drugiej połowie, a nie sam podjazd"):""}</dd></div>`;
+    if(a.dryf!==null&&a.dryf!==undefined)h+=`<div class="wiersz"><dt>Dryf tętna</dt><dd><span class="num">${a.dryf>0?"+":""}${a.dryf}${a.dryfTyp==="proc"?"%":" ud./min"}</span> w drugiej połowie${a.dryfTyp==="proc"?(a.dryf<=5?" — świetna stabilność":a.dryf<=10?" — akceptowalnie":" — wyraźny dryf"):""}${a.dryfKon!=null?" · na trasie z pofałdowanym środkiem ten wskaźnik bywa zafałszowany, patrz wyżej":""}</dd></div>`;
     h+=`</dl>`;
   }else{
     h+=`<p class="pusto">Brak analizy przebiegu tętna dla tej jazdy — zapis ręczny albo jazda bez pomiaru tętna. Analiza uzupełnia się przy imporcie ze Stravy.</p>`;
@@ -1264,6 +1469,12 @@ function zapiszPoranek(){
   zapisz();rysujDziennik();
 }
 function wczytajPoranek(){
+  if(stan.plan&&stan.plan.data===iso(new Date())&&stan.plan.cap>0&&!czasCap){
+    czasCap=stan.plan.cap;
+    document.querySelectorAll("#czas button").forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.v)===czasCap?"true":"false"));
+    const inf=$("#plan-info");
+    if(inf)inf.innerHTML=`Wczoraj zadeklarowałeś na dziś jazdę w przedziale <b>${({30:"do 1 h",60:"1–2 h",90:"2–3,5 h",120:"ponad 3,5 h"})[czasCap]}</b> — zaznaczyłem to za Ciebie.`;
+  }
   const w=wpisDnia(false);if(!w)return;
   if(w.rhr!=null)$("#rhr").value=w.rhr;
   if(w.hrv!=null)$("#hrv").value=w.hrv;
@@ -1395,7 +1606,7 @@ document.querySelectorAll("nav.zakladki button").forEach(b=>{
     b.setAttribute("aria-selected","true");
     ["trening","posilki","dziennik"].forEach(p=>$("#panel-"+p).hidden=(p!==b.dataset.p));
     $("#tytul").textContent={trening:"Trening",posilki:"Talerz dnia",dziennik:"Dziennik"}[b.dataset.p];
-    if(b.dataset.p==="posilki")rysujTalerz();
+    if(b.dataset.p==="posilki"){rysujTalerz();rysujJutro();}
     if(b.dataset.p==="dziennik")rysujDziennik();
     window.scrollTo({top:0});
   };
@@ -1411,7 +1622,7 @@ document.querySelectorAll("nav.zakladki button").forEach(b=>{
   $("#u-rhr").value=stan.ust.bazaRhr||"";
   $("#u-baza").value=stan.ust.baza;
   $("#u-cykl").value=stan.ust.cykl;
-  rysujDziennik();rysujTalerz();wczytajPoranek();rysujZapisDnia();podpowiedzDodatku();
+  rysujDziennik();rysujTalerz();wczytajPoranek();rysujZapisDnia();podpowiedzDodatku();rysujJutro();
   const m=location.hash.match(/strava=([^&]+)(?:&kto=([^&]*))?/);
   if(m){
     stan.strava={rt:decodeURIComponent(m[1]),kto:decodeURIComponent(m[2]||""),ost:null};

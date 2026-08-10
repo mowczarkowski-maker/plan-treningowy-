@@ -48,30 +48,46 @@ function analizuj(strm, hrmax) {
     }
   });
 
-  // dryf: porównanie połówek jazdy; z prędkością — decoupling tętno/prędkość, bez — różnica bpm
-  const pol = t[n - 1] / 2;
-  let a = { h: 0, v: 0, c: 0 }, b = { h: 0, v: 0, c: 0 };
-  for (let i = 1; i < n; i++) {
-    const vi = v ? v[i] : null;
-    if (vi !== null && vi < 1) continue; // postoje poza dryfem
-    const cel = t[i] <= pol ? a : b;
-    cel.h += hr[i]; if (vi !== null) cel.v += vi; cel.c++;
-  }
-  let dryf = null, dryfTyp = null;
-  if (a.c > 120 && b.c > 120) {
-    if (v && a.v && b.v) {
-      const r1 = (a.h / a.c) / (a.v / a.c), r2 = (b.h / b.c) / (b.v / b.c);
-      dryf = Math.round((r2 / r1 - 1) * 1000) / 10; dryfTyp = "proc";
-    } else {
-      dryf = Math.round(b.h / b.c - a.h / a.c); dryfTyp = "bpm";
+  // dryf: stosunek tętno/prędkość między dwoma okresami jazdy
+  function okno(od, do_) {
+    let h = 0, v = 0, c = 0;
+    for (let i = 1; i < n; i++) {
+      if (t[i] < od || t[i] > do_) continue;
+      const vi = v_ ? v_[i] : null;
+      if (vi !== null && vi < 1) continue;      // postoje poza rachunkiem
+      h += hr[i]; if (vi !== null) v += vi; c++;
     }
+    return { h, v, c };
+  }
+  const v_ = strm.velocity_smooth && strm.velocity_smooth.data;
+  const czas = t[n - 1];
+  function porownaj(a, b) {
+    if (a.c < 120 || b.c < 120) return [null, null];
+    if (v_ && a.v > 0 && b.v > 0) {
+      const r1 = (a.h / a.c) / (a.v / a.c), r2 = (b.h / b.c) / (b.v / b.c);
+      return [Math.round((r2 / r1 - 1) * 1000) / 10, "proc"];
+    }
+    return [Math.round(b.h / b.c - a.h / a.c), "bpm"];
+  }
+  // klasycznie: połówka do połówki
+  const [dryf, dryfTyp] = porownaj(okno(0, czas / 2), okno(czas / 2, czas));
+  // końcówka: druga godzina kontra ostatnia godzina (na krótszych jazdach — trzecia ćwiartka kontra ostatnia)
+  let dryfKon = null, dryfKonTyp = null, dryfKonOpis = null;
+  if (czas >= 9000) {                                  // od 2,5 h
+    const a = okno(3600, 7200), b = okno(czas - 3600, czas);
+    [dryfKon, dryfKonTyp] = porownaj(a, b);
+    dryfKonOpis = "2. godzina → ostatnia godzina";
+  } else if (czas >= 3600) {
+    const a = okno(czas / 2, czas * 0.75), b = okno(czas * 0.75, czas);
+    [dryfKon, dryfKonTyp] = porownaj(a, b);
+    dryfKonOpis = "3. ćwiartka → ostatnia ćwiartka";
   }
 
   return {
     sek: sek.map(s => Math.round(s)),
     int: bloki.length ? { n: bloki.length, sr: Math.round(bloki.reduce((s, x) => s + x.dur, 0) / bloki.length) } : null,
     hrr: hrr !== null && hrr >= 3 ? hrr : null,
-    dryf, dryfTyp
+    dryf, dryfTyp, dryfKon, dryfKonTyp, dryfKonOpis
   };
 }
 
